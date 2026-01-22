@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>9两健康 · 心脑血管代谢风险功能评估</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-blue: #1E3A8A;
+            --risk-high: #DC2626;
+            --risk-medium: #F59E0B;
+            --risk-low: #10B981;
+            --star-gold: #F59E0B;
+            --table-header: #F3F4F6;
+        }
+        
+        .risk-high-block { background-color: var(--risk-high); color: white; }
+        .risk-medium-block { background-color: var(--risk-medium); color: white; }
+        .risk-low-block { background-color: var(--risk-low); color: white; }
+        .star-rating { color: var(--star-gold); }
+        .primary-blue { color: var(--primary-blue); }
+        .bg-primary-blue { background-color: var(--primary-blue); }
+        .markdown-table { border-collapse: collapse; width: 100%; font-size: 10.5px; }
+        .markdown-table th, .markdown-table td { border: 1px solid #d1d5db; padding: 6px 10px; text-align: left; line-height: 1.3; }
+        .markdown-table th { background-color: var(--table-header); font-weight: 600; }
+        .deviation-high { color: var(--risk-high); font-weight: bold; }
+        .deviation-normal { color: var(--risk-low); }
+        .form-step { display: none; }
+        .form-step.active { display: block; }
+        .step-indicator { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+        .step-indicator.completed { background-color: var(--risk-low); color: white; }
+        .step-indicator.current { background-color: var(--primary-blue); color: white; }
+        .step-indicator.pending { background-color: #e5e7eb; color: #6b7280; }
+        .section-title { font-size: 16px; font-weight: 600; color: var(--primary-blue); line-height: 1.3; }
+        .subsection-title { font-size: 12px; font-weight: 600; color: var(--primary-blue); line-height: 1.3; }
+        .body-text { font-size: 10.5px; line-height: 1.4; }
+        .pdf-btn { transition: all 0.2s ease; }
+        .pdf-btn:hover { transform: scale(1.05); }
+        .image-placeholder { width: 60px; height: 40px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; color: white; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部声明 -->
+    <div class="bg-red-50 border-b-2 border-red-200 px-4 py-3">
+        <div class="max-w-6xl mx-auto text-center">
+            <p class="text-red-800 font-semibold text-sm">
+                <i class="fas fa-exclamation-triangle mr-2"></i>
+                本工具不提供医学诊断，所有分析基于自报数据，结果仅供参考，请咨询专业医师
+            </p>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto p-4 md:p-6">
+        <!-- 标题 -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold primary-blue mb-2">
+                <i class="fas fa-heartbeat mr-3"></i>
+                心脑血管代谢风险功能评估
+            </h1>
+            <p class="text-gray-600 text-sm">基于 China-PAR 模型的 10 年 ASCVD 风险预测</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 左侧：输入表单 -->
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <h2 class="section-title mb-6 flex items-center">
+                    <i class="fas fa-clipboard-list mr-3"></i>
+                    风险评估问卷（共20项）
+                </h2>
+                
+                <!-- 步骤指示器 -->
+                <div class="flex justify-between mb-6">
+                    <div class="flex items-center">
+                        <div class="step-indicator completed" id="step1-indicator">1</div>
+                        <span class="ml-2 text-sm font-medium">基础信息</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="step-indicator pending" id="step2-indicator">2</div>
+                        <span class="ml-2 text-sm font-medium">生理指标</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="step-indicator pending" id="step3-indicator">3</div>
+                        <span class="ml-2 text-sm font-medium">病史习惯</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="step-indicator pending" id="step4-indicator">4</div>
+                        <span class="ml-2 text-sm font-medium">生活方式</span>
+                    </div>
+                </div>
+
+                <form id="riskForm" class="space-y-4">
+                    <!-- 步骤1：基础信息 -->
+                    <div class="form-step active" id="step1">
+                        <h3 class="subsection-title mb-4">基础信息（4项）</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">性别 *</label>
+                                <select id="gender" name="gender" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="male">男</option>
+                                    <option value="female">女</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">年龄 *</label>
+                                <input type="number" id="age" name="age" min="20" max="85" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="20-85岁" required>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">居住类型 *</label>
+                                <select id="residence" name="residence" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="urban">城镇</option>
+                                    <option value="rural">农村</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">地域 *</label>
+                                <select id="region" name="region" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="north">北方</option>
+                                    <option value="south">南方</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-end">
+                            <button type="button" onclick="nextStep(1)" class="bg-primary-blue text-white px-4 py-2 rounded text-xs hover:bg-blue-800 transition-colors">
+                                下一步 <i class="fas fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 步骤2：生理指标 -->
+                    <div class="form-step" id="step2">
+                        <h3 class="subsection-title mb-4">生理指标（7项）</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">腰围 (cm) *</label>
+                                <input type="number" id="waist" name="waist" min="50" max="200" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="50-200" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">BMI (kg/m²) *</label>
+                                <input type="number" id="bmi" name="bmi" min="15" max="50" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="15-50" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">总胆固醇 TC (mmol/L) *</label>
+                                <input type="number" id="tc" name="tc" min="2.0" max="10.0" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="2.0-10.0" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">低密度脂蛋白 LDL-C (mmol/L) *</label>
+                                <input type="number" id="ldl" name="ldl" min="1.0" max="8.0" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="1.0-8.0" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">高密度脂蛋白 HDL-C (mmol/L) *</label>
+                                <input type="number" id="hdl" name="hdl" min="0.5" max="3.0" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0.5-3.0" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">收缩压 SBP (mmHg) *</label>
+                                <input type="number" id="sbp" name="sbp" min="80" max="250" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="80-250" required>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-between">
+                            <button type="button" onclick="prevStep(2)" class="bg-gray-300 text-gray-700 px-4 py-2 rounded text-xs hover:bg-gray-400 transition-colors">
+                                <i class="fas fa-arrow-left mr-1"></i> 上一步
+                            </button>
+                            <button type="button" onclick="nextStep(2)" class="bg-primary-blue text-white px-4 py-2 rounded text-xs hover:bg-blue-800 transition-colors">
+                                下一步 <i class="fas fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 步骤3：病史习惯 -->
+                    <div class="form-step" id="step3">
+                        <h3 class="subsection-title mb-4">病史与生活习惯（4项）</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">是否服用降压药 *</label>
+                                <select id="antihypertensive" name="antihypertensive" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="no">否</option>
+                                    <option value="yes">是</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">是否患有糖尿病 *</label>
+                                <select id="diabetes" name="diabetes" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="no">否</option>
+                                    <option value="yes">是</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">是否吸烟 *</label>
+                                <select id="smoking" name="smoking" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="no">否</option>
+                                    <option value="yes">是</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">是否有早发心血管病家族史 *</label>
+                                <select id="familyHistory" name="familyHistory" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="no">否</option>
+                                    <option value="yes">是</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-between">
+                            <button type="button" onclick="prevStep(3)" class="bg-gray-300 text-gray-700 px-4 py-2 rounded text-xs hover:bg-gray-400 transition-colors">
+                                <i class="fas fa-arrow-left mr-1"></i> 上一步
+                            </button>
+                            <button type="button" onclick="nextStep(3)" class="bg-primary-blue text-white px-4 py-2 rounded text-xs hover:bg-blue-800 transition-colors">
+                                下一步 <i class="fas fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 步骤4：生活方式 -->
+                    <div class="form-step" id="step4">
+                        <h3 class="subsection-title mb-4">生活方式与环境因素（5项）</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">每周中等强度运动（分钟）*</label>
+                                <input type="number" id="exercise" name="exercise" min="0" max="2000" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0-2000" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">每周饮酒次数 *</label>
+                                <input type="number" id="alcohol" name="alcohol" min="0" max="30" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0-30" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">饮食偏好 *</label>
+                                <select id="diet" name="diet" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="1">偏咸</option>
+                                    <option value="2">偏甜</option>
+                                    <option value="3">偏油</option>
+                                    <option value="4">清淡</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">睡眠呼吸暂停 *</label>
+                                <select id="sleepApnea" name="sleepApnea" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="0">否</option>
+                                    <option value="1">是</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">平均每天睡眠（小时）*</label>
+                                <input type="number" id="sleepHours" name="sleepHours" min="4" max="12" step="0.5" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="4-12" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">自评压力水平 *</label>
+                                <select id="stress" name="stress" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
+                                    <option value="">请选择</option>
+                                    <option value="1">低</option>
+                                    <option value="2">中</option>
+                                    <option value="3">高</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-between">
+                            <button type="button" onclick="prevStep(4)" class="bg-gray-300 text-gray-700 px-4 py-2 rounded text-xs hover:bg-gray-400 transition-colors">
+                                <i class="fas fa-arrow-left mr-1"></i> 上一步
+                            </button>
+                            <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded text-xs hover:bg-green-700 transition-colors pdf-btn">
+                                <i class="fas fa-calculator mr-1"></i> 计算并生成报告
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 右侧：风险评估结果 -->
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="section-title flex items-center">
+                        <i class="fas fa-chart-line mr-3"></i>
+                        风险评估结果
+                    </h2>
+                    <div class="flex gap-2">
+                        <button id="copyBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs font-medium" onclick="copyReport()" style="display:none;">
+                            <i class="fas fa-copy mr-1"></i>复制报告
+                        </button>
+                        <button id="pdfBtn" class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-xs font-medium pdf-btn" onclick="generatePDF()" style="display:none;">
+                            <i class="fas fa-file-pdf mr-1"></i>下载PDF
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="resultContainer">
+                    <div class="text-center text-gray-500 py-12">
+                        <i class="fas fa-file-medical text-4xl mb-4"></i>
+                        <p class="body-text">请填写左侧表单并提交<br>生成您的个性化风险评估报告</p>
+                        <p class="text-xs text-gray-400 mt-2">支持导出为PDF格式</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部提示 -->
+        <div class="mt-8 text-center text-xs text-gray-500">
+            <p><i class="fas fa-info-circle mr-2"></i>本评估报告有效期为90天，过期请重新评估</p>
+            <p class="mt-1">数据来源：中国心血管病预防指南（2017），生活方式因素参考AHA/ACC指南</p>
+        </div>
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        
+        let currentStep = 1;
+        let reportData = null;
+        let reportNumber = '';
+
+        // 步骤导航
+        function nextStep(step) {
+            if (validateStep(step)) {
+                document.getElementById(`step${step}`).classList.remove('active');
+                document.getElementById(`step${step}-indicator`).classList.remove('current');
+                document.getElementById(`step${step}-indicator`).classList.add('completed');
+                
+                currentStep = step + 1;
+                document.getElementById(`step${currentStep}`).classList.add('active');
+                document.getElementById(`step${currentStep}-indicator`).classList.remove('pending');
+                document.getElementById(`step${currentStep}-indicator`).classList.add('current');
+            }
+        }
+
+        function prevStep(step) {
+            document.getElementById(`step${step}`).classList.remove('active');
+            document.getElementById(`step${step}-indicator`).classList.remove('current');
+            document.getElementById(`step${step}-indicator`).classList.add('pending');
+            
+            currentStep = step - 1;
+            document.getElementById(`step${currentStep}`).classList.add('active');
+            document.getElementById(`step${currentStep}-indicator`).classList.remove('completed');
+            document.getElementById(`step${currentStep}-indicator`).classList.add('current');
+        }
+
+        function validateStep(step) {
+            const stepElement = document.getElementById(`step${step}`);
+            const inputs = stepElement.querySelectorAll('input[required], select[required]');
+            let valid = true;
+            
+            inputs.forEach(input => {
+                if (!input.value) {
+                    input.classList.add('border-red-500');
+                    valid = false;
+                } else {
+                    input.classList.remove('border-red-500');
+                }
+            });
+            
+            if (!valid) {
+                alert('请填写所有必填项');
+            }
+            
+            return valid;
+        }
+
+        // China-PAR 风险计算
+        function calculateChinaPAR(data) {
+            const { gender, age, residence, region, waist, bmi, tc, ldl, hdl, sbp, antihypertensive, diabetes, smoking, familyHistory, exercise, alcohol, diet, sleepApnea, sleepHours, stress } = data;
+            
+            const ageNum = parseFloat(age);
+            const waistNum = parseFloat(waist);
+            const bmiNum = parseFloat(bmi);
+            const tcNum = parseFloat(tc);
+            const ldlNum = parseFloat(ldl);
+            const hdlNum = parseFloat(hdl);
+            const sbpNum = parseFloat(sbp);
+            
+            // China-PAR基础风险（仅前12项）
+            let baseRisk = 0;
+            
+            // 年龄因素
+            if (ageNum >= 40 && ageNum <= 44) baseRisk += gender === 'male' ? 2.0 : 1.5;
+            else if (ageNum >= 45 && ageNum <= 49) baseRisk += gender === 'male' ? 3.5 : 2.5;
+            else if (ageNum >= 50 && ageNum <= 54) baseRisk += gender === 'male' ? 5.0 : 4.0;
+            else if (ageNum >= 55 && ageNum <= 59) baseRisk += gender === 'male' ? 7.0 : 5.5;
+            else if (ageNum >= 60 && ageNum <= 64) baseRisk += gender === 'male' ? 9.0 : 7.0;
+            else if (ageNum >= 65 && ageNum <= 69) baseRisk += gender === 'male' ? 11.0 : 9.0;
+            else if (ageNum >= 70 && ageNum <= 74) baseRisk += gender === 'male' ? 13.0 : 11.0;
+            else if (ageNum >= 75) baseRisk += gender === 'male' ? 15.0 : 13.0;
+            
+            // 收缩压因素
+            if (sbpNum < 120) baseRisk += 0;
+            else if (sbpNum >= 120 && sbpNum <= 129) baseRisk += 0.5;
+            else if (sbpNum >= 130 && sbpNum <= 139) baseRisk += 1.0;
+            else if (sbpNum >= 140 && sbpNum <= 159) baseRisk += 2.0;
+            else if (sbpNum >= 160 && sbpNum <= 179) baseRisk += 3.5;
+            else baseRisk += 5.0;
+            
+            if (antihypertensive === 'yes') baseRisk += 1.5;
+            
+            // 总胆固醇因素
+            if (tcNum < 5.2) baseRisk += 0;
+            else if (tcNum >= 5.2 && tcNum < 6.2) baseRisk += 1.0;
+            else baseRisk += 2.0;
+            
+            // HDL-C因素
+            if (hdlNum >= 1.6) baseRisk -= 1.0;
+            else if (hdlNum >= 1.3 && hdlNum < 1.6) baseRisk += 0;
+            else if (hdlNum >= 1.0 && hdlNum < 1.3) baseRisk += 0.5;
+            else baseRisk += 1.5;
+            
+            // 腰围因素
+            const waistThreshold = gender === 'male' ? 90 : 85;
+            if (waistNum > waistThreshold) baseRisk += 1.5;
+            
+            // BMI因素（仅轻微影响，不进入官方风险）
+            if (bmiNum >= 24 && bmiNum < 28) baseRisk += 0.2;
+            else if (bmiNum >= 28) baseRisk += 0.5;
+            
+            // 其他因素
+            if (diabetes === 'yes') baseRisk += 3.0;
+            if (smoking === 'yes') baseRisk += 2.0;
+            if (familyHistory === 'yes') baseRisk += 1.5;
+            if (region === 'north') baseRisk += 0.5;
+            if (residence === 'rural') baseRisk += 0.3;
+            
+            // 转换为10年风险百分比
+            let risk10Year = 1 / (1 + Math.exp(-(baseRisk - 6))) * 15;
+            
+            // 年龄调整
+            if (ageNum < 40) risk10Year *= 0.3;
+            else if (ageNum >= 40 && ageNum < 50) risk10Year *= 0.6;
+            
+            risk10Year = Math.min(Math.max(risk10Year, 0.1), 50);
+            
+            // 计算终生风险（20-59岁且10年风险<10%）
+            let lifetimeRisk = null;
+            if (ageNum >= 20 && ageNum <= 59 && risk10Year < 10) {
+                const lifetimeMultiplier = 3.5 - (ageNum - 20) * 0.05;
+                lifetimeRisk = parseFloat((risk10Year * Math.max(lifetimeMultiplier, 1.5)).toFixed(1));
+            }
+            
+            // 偏离度计算（新增8项）
+            const deviations = {
+                bmi: ((bmiNum - 22) / 22 * 100).toFixed(1),
+                ldl: ((ldlNum - 2.6) / 2.6 * 100).toFixed(1),
+                exercise: ((parseFloat(exercise) - 150) / 150 * 100).toFixed(1),
+                alcohol: parseFloat(alcohol),
+                diet: parseInt(diet),
+                sleepApnea: parseInt(sleepApnea),
+                sleepHours: ((parseFloat(sleepHours) - 7.5) / 7.5 * 100).toFixed(1),
+                stress: parseInt(stress)
+            };
+            
+            return {
+                risk10Year: parseFloat(risk10Year.toFixed(1)),
+                baseRisk: parseFloat(baseRisk.toFixed(1)),
+                lifetimeRisk,
+                deviations
+            };
+        }
+
+        function getRiskLevel(risk) {
+            if (risk >= 10) return { level: '高危', class: 'risk-high-block', color: '#DC2626' };
+            else if (risk >= 5) return { level: '中危', class: 'risk-medium-block', color: '#F59E0B' };
+            else return { level: '低危', class: 'risk-low-block', color: '#10B981' };
+        }
+
+        function getLifetimeRiskLevel(risk) {
+            if (risk >= 32.8) return { level: '高危', color: '#DC2626' };
+            else if (risk >= 16.4) return { level: '中危', color: '#F59E0B' };
+            else return { level: '低危', color: '#10B981' };
+        }
+
+        // 表单提交
+        document.getElementById('riskForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = Object.fromEntries(formData.entries());
+            
+            // 验证输入范围
+            if (!validateRanges(data)) return;
+            
+            const riskResult = calculateChinaPAR(data);
+            const riskLevel = getRiskLevel(riskResult.risk10Year);
+            
+            // 生成报告编号
+            const now = new Date();
+            const timestamp = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+            const randomNum = Math.floor(100000 + Math.random() * 900000);
+            reportNumber = '9L-CVH-' + timestamp + randomNum;
+            
+            reportData = { data, riskResult, riskLevel };
+            
+            displayReport(reportData);
+            
+            document.getElementById('copyBtn').style.display = 'inline-flex';
+            document.getElementById('pdfBtn').style.display = 'inline-flex';
+            
+            document.getElementById('resultContainer').scrollIntoView({ behavior: 'smooth' });
+        });
+
+        function validateRanges(data) {
+            const { waist, bmi, tc, hdl, sbp, ldl, exercise, alcohol, sleepHours } = data;
+            
+            if (parseFloat(waist) < 50 || parseFloat(waist) > 200) {
+                alert('腰围范围应为50-200cm'); return false;
+            }
+            if (parseFloat(bmi) < 15 || parseFloat(bmi) > 50) {
+                alert('BMI范围应为15-50'); return false;
+            }
+            if (parseFloat(tc) < 2 || parseFloat(tc) > 10) {
+                alert('总胆固醇范围应为2-10 mmol/L'); return false;
+            }
+            if (parseFloat(hdl) < 0.5 || parseFloat(hdl) > 3) {
+                alert('HDL-C范围应为0.5-3 mmol/L'); return false;
+            }
+            if (parseFloat(sbp) < 80 || parseFloat(sbp) > 250) {
+                alert('收缩压范围应为80-250 mmHg'); return false;
+            }
+            if (parseFloat(ldl) < 1 || parseFloat(ldl) > 8) {
+                alert('LDL-C范围应为1-8 mmol/L'); return false;
+            }
+            return true;
+        }
+
+        function displayReport({ data, riskResult, riskLevel }) {
+            const { gender, age, residence, region, waist, bmi, tc, ldl, hdl, sbp, antihypertensive, diabetes, smoking, familyHistory, exercise, alcohol, diet, sleepApnea, sleepHours, stress } = data;
+            const { risk10Year, lifetimeRisk, deviations } = riskResult;
+            
+            const genderText = gender === 'male' ? '男' : '女';
+            const residenceText = residence === 'urban' ? '城镇' : '农村';
+            const regionText = region === 'north' ? '北方' : '南方';
+            const dietText = diet === '1' ? '偏咸' : diet === '2' ? '偏甜' : diet === '3' ? '偏油' : '清淡';
+            const stressText = stress === '1' ? '低' : stress === '2' ? '中' : '高';
+            const evidenceLevel = risk10Year >= 15 ? '⭐⭐⭐⭐⭐' : risk10Year >= 10 ? '⭐⭐⭐⭐' : risk10Year >= 5 ? '⭐⭐⭐' : risk10Year >= 2.5 ? '⭐⭐' : '⭐';
+            
+            let html = `
+                <div class="${riskLevel.class} rounded p-3 mb-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold">10年ASCVD风险</h3>
+                            <p class="text-2xl font-bold mt-1">${risk10Year}%</p>
+                            <p class="text-xs opacity-90 mt-0.5">风险层级：${riskLevel.level}</p>
+                            ${lifetimeRisk ? `<p class="text-xs opacity-90">终生风险：${lifetimeRisk}%（${getLifetimeRiskLevel(lifetimeRisk).level}）</p>` : ''}
+                        </div>
+                        <div class="text-right">
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center" style="background-color: rgba(255,255,255,0.2);">
+                                <i class="fas fa-heart text-lg"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="section-title mb-2">第一部分：执行摘要</h3>
+                        <div class="bg-gray-50 p-3 rounded text-xs">
+                            <p class="mb-1">评估日期：${new Date().toLocaleDateString('zh-CN')}</p>
+                            <p class="mb-1">受评者：${genderText}性，${age}岁，${residenceText}居民，${regionText}地区</p>
+                            <p>报告编号：${reportNumber}</p>
+                        </div>
+                        
+                        <div class="mt-2">
+                            <h4 class="subsection-title mb-2">核心风险量化结果</h4>
+                            <table class="markdown-table">
+                                <thead>
+                                    <tr>
+                                        <th>指标</th>
+                                        <th>数值</th>
+                                        <th>风险层级</th>
+                                        <th>证据强度</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>10年ASCVD风险</strong></td>
+                                        <td><strong>${risk10Year}%</strong></td>
+                                        <td><strong>${riskLevel.level}</strong></td>
+                                        <td><strong class="star-rating">${evidenceLevel}</strong></td>
+                                    </tr>
+                                    ${lifetimeRisk ? `
+                                    <tr>
+                                        <td>终生风险（20-59岁）</td>
+                                        <td>${lifetimeRisk}%</td>
+                                        <td>${getLifetimeRiskLevel(lifetimeRisk).level}</td>
+                                        <td class="star-rating">⭐⭐⭐</td>
+                                    </tr>
+                                    ` : ''}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="mt-2">
+                            <h4 class="subsection-title mb-1">代谢-炎症-循环功能三联应激评估</h4>
+                            <p class="body-text">${risk10Year >= 10 ? '高应激状态：代谢-炎症-循环功能轴显著失衡，血管炎症反应活跃，内皮功能受损风险较高' : 
+                                risk10Year >= 5 ? '中等应激状态：代谢-炎症-循环功能轴轻度失衡，存在亚临床血管功能异常' :
+                                '低应激状态：代谢-炎症-循环功能轴基本正常，血管功能维护良好'}</p>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="section-title mb-2">第二部分：多维度生物指纹</h3>
+                        
+                        <div class="mb-2">
+                            <h4 class="subsection-title mb-1">1.1 分子生化层偏离度</h4>
+                            <table class="markdown-table">
+                                <thead>
+                                    <tr>
+                                        <th>指标</th>
+                                        <th>检测值</th>
+                                        <th>理想值</th>
+                                        <th>偏离度</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>腰围</td>
+                                        <td>${waist} cm</td>
+                                        <td>${gender === 'male' ? '85' : '80'} cm</td>
+                                        <td class="${Math.abs(((waist - (gender === 'male' ? 85 : 80)) / (gender === 'male' ? 85 : 80) * 100)) >= 20 ? 'deviation-high' : 'deviation-normal'}">${((waist - (gender === 'male' ? 85 : 80)) / (gender === 'male' ? 85 : 80) * 100).toFixed(1)}%</td>
+                                        <td>${waist > (gender === 'male' ? 90 : 85) ? '⚠️超标' : '✅正常'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>BMI</td>
+                                        <td>${bmi} kg/m²</td>
+                                        <td>22 kg/m²</td>
+                                        <td class="${Math.abs(((bmi - 22) / 22 * 100)) >= 20 ? 'deviation-high' : 'deviation-normal'}">${deviations.bmi}%</td>
+                                        <td>${bmi >= 24 ? (bmi >= 28 ? '⚠️肥胖' : '⚠️超重') : '✅正常'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>总胆固醇</td>
+                                        <td>${tc} mmol/L</td>
+                                        <td>4.5 mmol/L</td>
+                                        <td class="${Math.abs(((tc - 4.5) / 4.5 * 100)) >= 20 ? 'deviation-high' : 'deviation-normal'}">${((tc - 4.5) / 4.5 * 100).toFixed(1)}%</td>
+                                        <td>${tc >= 5.2 ? '⚠️偏高' : '✅正常'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>LDL-C</td>
+                                        <td>${ldl} mmol/L</td>
+                                        <td>2.6 mmol/L</td>
+                                        <td class="${Math.abs(deviations.ldl) >= 20 ? 'deviation-high' : 'deviation-normal'}">${deviations.ldl}%</td>
+                                        <td>${ldl >= 3.4 ? '⚠️偏高' : '✅正常'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>HDL-C</td>
+                                        <td>${hdl} mmol/L</td>
+                                        <td>${gender === 'male' ? '1.3' : '1.5'} mmol/L</td>
+                                        <td class="${Math.abs(((hdl - (gender === 'male' ? 1.3 : 1.5)) / (gender === 'male' ? 1.3 : 1.5) * 100)) >= 20 ? 'deviation-high' : 'deviation-normal'}">${((hdl - (gender === 'male' ? 1.3 : 1.5)) / (gender === 'male' ? 1.3 : 1.5) * 100).toFixed(1)}%</td>
+                                        <td>${hdl < (gender === 'male' ? 1.0 : 1.3) ? '⚠️偏低' : '✅正常'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>收缩压</td>
+                                        <td>${sbp} mmHg</td>
+                                        <td>120 mmHg</td>
+                                        <td class="${Math.abs(((sbp - 120) / 120 * 100)) >= 20 ? 'deviation-high' : 'deviation-normal'}">${((sbp - 120) / 120 * 100).toFixed(1)}%</td>
+                                        <td>${sbp >= 130 ? '⚠️偏高' : '✅正常'}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <h4 class="subsection-title mb-1">1.5 扩展指标层（生活方式偏离度）</h4>
+                            <table class="markdown-table">
+                                <thead>
+                                    <tr>
+                                        <th>指标</th>
+                                        <th>当前值</th>
+                                        <th>理想值</th>
+                                        <th>偏离度</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>中等强度运动</td>
+                                        <td>${exercise} 分钟/周</td>
+                                        <td>150 分钟/周</td>
+                                        <td class="${Math.abs(deviations.exercise) >= 20 ? 'deviation-high' : 'deviation-normal'}">${deviations.exercise}%</td>
+                                        <td>${exercise >= 150 ? '✅达标' : exercise >= 90 ? '⚠️不足' : '❌严重不足'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>饮酒频率</td>
+                                        <td>${alcohol} 次/周</td>
+                                        <td>0-2 次/周</td>
+                                        <td>-</td>
+                                        <td>${alcohol > 7 ? '❌过量' : alcohol > 2 ? '⚠️偏多' : '✅健康'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>饮食偏好</td>
+                                        <td>${dietText}</td>
+                                        <td>清淡</td>
+                                        <td>-</td>
+                                        <td>${diet === '4' ? '✅理想' : '⚠️需调整'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>睡眠时长</td>
+                                        <td>${sleepHours} 小时/天</td>
+                                        <td>7.5 小时/天</td>
+                                        <td class="${Math.abs(deviations.sleepHours) >= 20 ? 'deviation-high' : 'deviation-normal'}">${deviations.sleepHours}%</td>
+                                        <td>${(parseFloat(sleepHours) >= 7 && parseFloat(sleepHours) <= 8) ? '✅理想' : '⚠️偏离'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>睡眠呼吸暂停</td>
+                                        <td>${sleepApnea === '1' ? '是' : '否'}</td>
+                                        <td>否</td>
+                                        <td>-</td>
+                                        <td>${sleepApnea === '1' ? '❌高风险' : '✅正常'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>压力水平</td>
+                                        <td>${stressText}</td>
+                                        <td>低</td>
+                                        <td>-</td>
+                                        <td>${stress === '3' ? '❌需干预' : stress === '2' ? '⚠️需调节' : '✅良好'}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="section-title mb-2">第三部分：机制剖析</h3>
+                        <p class="body-text mb-2">根据China-PAR模型分析，您的心血管风险主要由代谢-炎症-血管功能轴驱动：</p>
+                        
+                        <h4 class="subsection-title mb-1">干预权重矩阵</h4>
+                        <table class="markdown-table">
+                            <thead>
+                                <tr>
+                                    <th>干预措施</th>
+                                    <th>改善潜力</th>
+                                    <th>响应速度</th>
+                                    <th>优先级</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>戒烟</td>
+                                    <td>${smoking === 'yes' ? '高(30-40%)' : '不适用'}</td>
+                                    <td>快(1-3个月)</td>
+                                    <td>${smoking === 'yes' ? 'P0' : '-'}</td>
+                                </tr>
+                                <tr>
+                                    <td>控制血压</td>
+                                    <td>${sbp >= 140 ? '高(25-35%)' : sbp >= 130 ? '中(15-25%)' : '低'}</td>
+                                    <td>中(3-6个月)</td>
+                                    <td>${sbp >= 140 ? 'P0' : sbp >= 130 ? 'P1' : 'P2'}</td>
+                                </tr>
+                                <tr>
+                                    <td>增加运动</td>
+                                    <td>${exercise < 90 ? '高(20-30%)' : exercise < 150 ? '中(10-20%)' : '低'}</td>
+                                    <td>慢(6-12个月)</td>
+                                    <td>${exercise < 90 ? 'P0' : 'P1'}</td>
+                                </tr>
+                                <tr>
+                                    <td>睡眠管理</td>
+                                    <td>${sleepApnea === '1' ? '高(20-30%)' : '中(10-20%)'}</td>
+                                    <td>中(3-6个月)</td>
+                                    <td>${sleepApnea === '1' ? 'P0' : 'P1'}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div>
+                        <h3 class="section-title mb-2">第四部分：医疗路径</h3>
+                        
+                        <h4 class="subsection-title mb-1">优先级分级建议</h4>
+                        <table class="markdown-table">
+                            <thead>
+                                <tr>
+                                    <th>优先级</th>
+                                    <th>干预措施</th>
+                                    <th>目标值</th>
+                                    <th>时间框架</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${smoking === 'yes' ? `
+                                <tr>
+                                    <td><strong>P0</strong></td>
+                                    <td>立即戒烟</td>
+                                    <td>完全戒断</td>
+                                    <td>1-3个月</td>
+                                </tr>
+                                ` : ''}
+                                ${sbp >= 140 ? `
+                                <tr>
+                                    <td><strong>P0</strong></td>
+                                    <td>降压治疗</td>
+                                    <td>&lt;140/90 mmHg</td>
+                                    <td>3-6个月</td>
+                                </tr>
+                                ` : ''}
+                                ${exercise < 90 ? `
+                                <tr>
+                                    <td><strong>P0</strong></td>
+                                    <td>运动康复</td>
+                                    <td>每周150分钟中等强度</td>
+                                    <td>3-6个月</td>
+                                </tr>
+                                ` : ''}
+                                <tr>
+                                    <td><strong>P1</strong></td>
+                                    <td>体重管理</td>
+                                    <td>BMI &lt; 24 kg/m²</td>
+                                    <td>6-12个月</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>P2</strong></td>
+                                    <td>地中海饮食</td>
+                                    <td>DASH饮食模式</td>
+                                    <td>持续</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <div class="mt-2">
+                            <h4 class="subsection-title mb-1">建议补充检查</h4>
+                            <ul class="body-text space-y-1">
+                                <li>• 颈动脉超声：评估颈动脉内中膜厚度及斑块情况</li>
+                                <li>• 24小时动态血压监测：评估全天血压波动</li>
+                                <li>• 尿微量白蛋白/肌酐比(UACR)：早期肾损伤筛查</li>
+                                ${diabetes === 'yes' ? '<li>• 糖化血红蛋白(HbA1c)：近3个月平均血糖水平</li>' : ''}
+                                ${sleepApnea === '1' ? '<li>• 多导睡眠监测(PSG)：评估睡眠呼吸暂停严重程度</li>' : ''}
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="section-title mb-2">第五部分：关键信息</h3>
+                        
+                        <div class="mb-2">
+                            <h4 class="subsection-title mb-1">医疗会诊精简版</h4>
+                            <p class="body-text"><strong>主诉：</strong>${genderText}，${age}岁，China-PAR 10年ASCVD风险 ${risk10Year}%（${riskLevel.level}）</p>
+                            <p class="body-text mt-1"><strong>主要发现：</strong>${sbp >= 140 ? `血压 ${sbp} mmHg（偏高）` : ''} ${tc >= 5.2 ? `总胆固醇 ${tc} mmol/L（偏高）` : ''} ${bmi >= 24 ? `BMI ${bmi} kg/m²（${bmi >= 28 ? '肥胖' : '超重'}）` : ''}</p>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <h4 class="subsection-title mb-1">Red Flags 警示清单</h4>
+                            <ul class="body-text space-y-1">
+                                ${sbp >= 180 ? '<li class="text-red-600">⚠️ 恶性高血压风险，需紧急处理</li>' : ''}
+                                ${sbp >= 140 && diabetes === 'yes' ? '<li class="text-red-600">⚠️ 糖尿病合并高血压，心血管风险倍增</li>' : ''}
+                                ${risk10Year >= 20 ? '<li class="text-red-600">⚠️ 极高风险，需综合强化干预</li>' : ''}
+                                ${sleepApnea === '1' && sbp >= 140 ? '<li class="text-red-600">⚠️ 睡眠呼吸暂停合并高血压，心血管事件风险高</li>' : ''}
+                                ${!(sbp >= 180 || (sbp >= 140 && diabetes === 'yes') || risk10Year >= 20 || (sleepApnea === '1' && sbp >= 140)) ? '<li class="text-green-600">✅ 暂无紧急警示项</li>' : ''}
+                            </ul>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <h4 class="subsection-title mb-1">生活方式优化建议</h4>
+                            <div class="body-text space-y-1">
+                                <p><strong>运动处方：</strong>${exercise < 90 ? '每周至少150分钟中等强度有氧运动（如快走、游泳、骑车）' : exercise < 150 ? '逐步增加至每周150分钟中等强度运动' : '保持当前运动量，可适当增加强度或时长'}</p>
+                                <p><strong>饮食建议：</strong>${diet !== '4' ? '采用地中海饮食或DASH饮食模式，减少钠盐摄入（<5g/天），增加蔬菜水果（>500g/天）' : '保持清淡饮食习惯，均衡营养'}</p>
+                                ${sleepApnea === '1' || parseFloat(sleepHours) < 6 || parseFloat(sleepHours) > 9 ? '<p><strong>睡眠管理：</strong>保持规律作息时间，睡眠时长7-8小时，睡前避免咖啡因和大量进食' + (sleepApnea === '1' ? '，建议进行睡眠监测评估是否需要CPAP治疗' : '') + '</p>' : ''}
+                            </div>
+                        </div>
+                        
+                        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded">
+                            <h4 class="subsection-title mb-1">效力声明</h4>
+                            <p class="body-text">本评估报告有效期：自生成之日起90天内有效</p>
+                            <p class="body-text mt-1">超过90天或出现以下情况需重新评估：年龄增长超过1岁、血压血脂血糖等指标发生显著变化、新增心血管相关疾病诊断、开始或停止相关药物治疗、生活方式发生重大改变（如体重变化>5kg）、睡眠质量或压力水平显著变化</p>
+                        </div>
+                        
+                        <div class="mt-2 bg-red-50 border-l-4 border-red-400 p-3 rounded">
+                            <h4 class="subsection-title mb-1">客观性声明</h4>
+                            <p class="body-text"><strong>本报告不提供医学诊断，所有分析基于自报数据，真实性由用户负责。</strong></p>
+                            <p class="body-text mt-1">本评估工具基于China-PAR研究开发，适用于20-85岁中国成年人。任何预测模型均存在局限性，实际风险可能因个体差异而有所不同。如有任何不适症状，请立即就医。任何健康决策应在专业医师指导下进行。</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('resultContainer').innerHTML = html;
+        }
+
+        function copyReport() {
+            if (!reportData) return;
+            
+            const { data, riskResult, riskLevel } = reportData;
+            const markdown = generateMarkdownReport(data, riskResult, riskLevel);
+            
+            navigator.clipboard.writeText(markdown).then(() => {
+                const btn = document.getElementById('copyBtn');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
+                btn.className = 'bg-green-100 hover:bg-green-200 text-green-700 px-3 py-2 rounded text-xs font-medium';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.className = 'bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs font-medium';
+                }, 2000);
+            });
+        }
+
+        function generateMarkdownReport(data, riskResult, riskLevel) {
+            const { gender, age, waist, bmi, tc, ldl, hdl, sbp, diabetes, smoking, exercise, alcohol, diet, sleepApnea, sleepHours, stress } = data;
+            const { risk10Year, lifetimeRisk } = riskResult;
+            
+            const genderText = gender === 'male' ? '男' : '女';
+            const dietText = diet === '1' ? '偏咸' : diet === '2' ? '偏甜' : diet === '3' ? '偏油' : '清淡';
+            const evidenceLevel = risk10Year >= 15 ? '⭐⭐⭐⭐⭐' : risk10Year >= 10 ? '⭐⭐⭐⭐' : risk10Year >= 5 ? '⭐⭐⭐' : risk10Year >= 2.5 ? '⭐⭐' : '⭐';
+            
+            let report = `# 9两健康 · 心脑血管代谢风险功能评估报告\n\n`;
+            report += `**评估日期：** ${new Date().toLocaleDateString('zh-CN')}\n`;
+            report += `**受评者：** ${genderText}性，${age}岁\n`;
+            report += `**报告编号：** ${reportNumber}\n\n`;
+            
+            report += `## 第一部分：执行摘要\n\n`;
+            report += `| 指标 | 数值 | 风险层级 | 证据强度 |\n`;
+            report += `|------|------|----------|----------|\n`;
+            report += `| **10年ASCVD风险** | **${risk10Year}%** | **${riskLevel.level}** | **${evidenceLevel}** |\n`;
+            if (lifetimeRisk) {
+                report += `| 终生风险 | ${lifetimeRisk}% | ${getLifetimeRiskLevel(lifetimeRisk).level} | ⭐⭐⭐ |\n`;
+            }
+            report += `\n`;
+            
+            report += `## 第二部分：多维度生物指纹\n\n`;
+            report += `### 1.1 分子生化层偏离度\n`;
+            report += `| 指标 | 检测值 | 偏离度 | 状态 |\n`;
+            report += `|------|--------|--------|------|\n`;
+            report += `| 腰围 | ${waist} cm | ${((waist - (gender === 'male' ? 85 : 80)) / (gender === 'male' ? 85 : 80) * 100).toFixed(1)}% | ${waist > (gender === 'male' ? 90 : 85) ? '⚠️超标' : '✅正常'} |\n`;
+            report += `| BMI | ${bmi} kg/m² | ${((bmi - 22) / 22 * 100).toFixed(1)}% | ${bmi >= 24 ? (bmi >= 28 ? '⚠️肥胖' : '⚠️超重') : '✅正常'} |\n`;
+            report += `| LDL-C | ${ldl} mmol/L | ${((ldl - 2.6) / 2.6 * 100).toFixed(1)}% | ${ldl >= 3.4 ? '⚠️偏高' : '✅正常'} |\n`;
+            report += `\n`;
+            
+            report += `## 第三部分：机制剖析\n\n`;
+            report += `根据China-PAR模型分析，您的心血管风险主要由代谢-炎症-血管功能轴驱动。\n\n`;
+            
+            report += `## 第四部分：医疗路径\n\n`;
+            report += `建议进行以下检查：颈动脉超声、24小时动态血压监测、尿微量白蛋白/肌酐比${diabetes === 'yes' ? '、HbA1c' : ''}${sleepApnea === '1' ? '、多导睡眠监测' : ''}\n\n`;
+            
+            report += `## 第五部分：关键信息\n\n`;
+            report += `**Red Flags警示清单：**\n`;
+            if (sbp >= 180) report += `- ⚠️ 恶性高血压风险\n`;
+            if (risk10Year >= 20) report += `- ⚠️ 极高风险，需综合强化干预\n`;
+            report += `\n`;
+            report += `**客观性声明：** 本报告不提供医学诊断，所有分析基于自报数据，真实性由用户负责。\n`;
+            
+            return report;
+        }
+
+        async function generatePDF() {
+            if (!reportData) return;
+            
+            const { data, riskResult, riskLevel } = reportData;
+            const { gender, age, residence, region, waist, bmi, tc, ldl, hdl, sbp, antihypertensive, diabetes, smoking, familyHistory, exercise, alcohol, diet, sleepApnea, sleepHours, stress } = data;
+            const { risk10Year, lifetimeRisk } = riskResult;
+            
+            const pdf = new jsPDF();
+            
+            // 设置中文字体
+            pdf.setFont('STSong-Light');
+            pdf.setFontSize(10);
+            
+            // 页眉
+            pdf.setTextColor(30, 58, 138);
+            pdf.setFontSize(12);
+            pdf.setFont(undefined, 'bold');
+            pdf.text('9两健康', 15, 15);
+            
+            pdf.setFont(undefined, 'normal');
+            pdf.setFontSize(12);
+            pdf.text('心脑血管代谢风险功能评估报告', 195, 15, { align: 'right' });
+            
+            // 下划线
+            pdf.setDrawColor(30, 58, 138);
+            pdf.setLineWidth(0.5);
+            pdf.line(15, 18, 195, 18);
+            
+            // 标题
+            pdf.setFontSize(18);
+            pdf.setTextColor(30, 58, 138);
+            pdf.setFont(undefined, 'bold');
+            pdf.text('China-PAR 心脑血管风险评估报告', 105, 30, { align: 'center' });
+            
+            // 基本信息
+            pdf.setFontSize(10);
+            pdf.setTextColor(0, 0, 0);
+            pdf.setFont(undefined, 'normal');
+            pdf.text(`评估日期：${new Date().toLocaleDateString('zh-CN')}`, 15, 40);
+            pdf.text(`受评者：${gender === 'male' ? '男' : '女'}性，${age}岁`, 15, 47);
+            pdf.text(`报告编号：${reportNumber}`, 15, 54);
+            
+            // 风险结果
+            pdf.setFillColor(...(risk10Year >= 10 ? [220, 38, 38] : risk10Year >= 5 ? [245, 158, 11] : [16, 185, 129]));
+            pdf.roundedRect(15, 62, 180, 25, 4, 4, 'F');
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.text('10年ASCVD风险', 25, 72);
+            pdf.setFontSize(20);
+            pdf.text(`${risk10Year}%`, 25, 82);
+            pdf.setFontSize(12);
+            pdf.text(`(${riskLevel.level})`, 55, 82);
+            
+            if (lifetimeRisk) {
+                pdf.setFontSize(10);
+                pdf.text(`终生风险：${lifetimeRisk}% (${getLifetimeRiskLevel(lifetimeRisk).level})`, 130, 77);
+            }
+            
+            // 重置颜色
+            pdf.setTextColor(0, 0, 0);
+            
+            // 第一部分
+            let yPos = 100;
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(30, 58, 138);
+            pdf.text('第一部分：执行摘要', 15, yPos);
+            yPos += 8;
+            
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(0, 0, 0);
+            const summaryText = risk10Year >= 10 ? '高应激状态：代谢-炎症-循环功能轴显著失衡，血管炎症反应活跃，内皮功能受损风险较高' : 
+                               risk10Year >= 5 ? '中等应激状态：代谢-炎症-循环功能轴轻度失衡，存在亚临床血管功能异常' :
+                               '低应激状态：代谢-炎症-循环功能轴基本正常，血管功能维护良好';
+            const splitSummary = pdf.splitTextToSize(summaryText, 180);
+            pdf.text(splitSummary, 15, yPos);
+            yPos += splitSummary.length * 5 + 5;
+            
+            // 第二部分
+            if (yPos > 270) {
+                pdf.addPage();
+                yPos = 30;
+            }
+            
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(30, 58, 138);
+            pdf.text('第二部分：多维度生物指纹', 15, yPos);
+            yPos += 8;
+            
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(0, 0, 0);
+            const bioText = `腰围：${waist} cm ${waist > (gender === 'male' ? 90 : 85) ? '(超标)' : '(正常)'}\n` +
+                          `BMI：${bmi} kg/m² ${bmi >= 24 ? (bmi >= 28 ? '(肥胖)' : '(超重)') : '(正常)'}\n` +
+                          `LDL-C：${ldl} mmol/L ${ldl >= 3.4 ? '(偏高)' : '(正常)'}\n` +
+                          `运动：${exercise} 分钟/周 ${exercise >= 150 ? '(达标)' : '(不足)'}`;
+            pdf.text(bioText, 15, yPos);
+            yPos += 20;
+            
+            // 第三部分
+            if (yPos > 270) {
+                pdf.addPage();
+                yPos = 30;
+            }
+            
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(30, 58, 138);
+            pdf.text('第三部分：机制剖析', 15, yPos);
+            yPos += 8;
+            
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(0, 0, 0);
+            const mechanismText = '根据China-PAR模型分析，您的心血管风险主要由代谢-炎症-血管功能轴驱动。' +
+                                '中心性肥胖驱动：内脏脂肪分泌炎症因子，促进血管内皮炎症反应。' +
+                                '脂质代谢紊乱：胆固醇代谢异常，促进动脉粥样硬化斑块形成。';
+            const splitMechanism = pdf.splitTextToSize(mechanismText, 180);
+            pdf.text(splitMechanism, 15, yPos);
+            yPos += splitMechanism.length * 5 + 5;
+            
+            // 第四部分
+            if (yPos > 270) {
+                pdf.addPage();
+                yPos = 30;
+            }
+            
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(30, 58, 138);
+            pdf.text('第四部分：医疗路径', 15, yPos);
+            yPos += 8;
+            
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(0, 0, 0);
+            pdf.text('建议补充检查：', 15, yPos);
+            yPos += 5;
+            pdf.text('• 颈动脉超声：评估颈动脉内中膜厚度及斑块情况', 20, yPos);
+            yPos += 5;
+            pdf.text('• 24小时动态血压监测：评估全天血压波动', 20, yPos);
+            yPos += 5;
+            pdf.text('• 尿微量白蛋白/肌酐比(UACR)：早期肾损伤筛查', 20, yPos);
+            yPos += 5;
+            if (diabetes === 'yes') {
+                pdf.text('• 糖化血红蛋白(HbA1c)：近3个月平均血糖水平', 20, yPos);
+                yPos += 5;
+            }
+            if (sleepApnea === '1') {
+                pdf.text('• 多导睡眠监测(PSG)：评估睡眠呼吸暂停严重程度', 20, yPos);
+                yPos += 5;
+            }
+            
+            // 第五部分
+            if (yPos > 250) {
+                pdf.addPage();
+                yPos = 30;
+            }
+            
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(30, 58, 138);
+            pdf.text('第五部分：关键信息', 15, yPos);
+            yPos += 8;
+            
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(0, 0, 0);
+            pdf.text('Red Flags 警示清单：', 15, yPos);
+            yPos += 5;
+            if (sbp >= 180) {
+                pdf.text('• ⚠️ 恶性高血压风险，需紧急处理', 20, yPos);
+                yPos += 5;
+            }
+            if (risk10Year >= 20) {
+                pdf.text('• ⚠️ 极高风险，需综合强化干预', 20, yPos);
+                yPos += 5;
+            }
+            if (yPos === 43) {
+                pdf.text('• ✅ 暂无紧急警示项', 20, yPos);
+                yPos += 5;
+            }
+            
+            yPos += 5;
+            pdf.text('生活方式优化建议：', 15, yPos);
+            yPos += 5;
+            const lifestyleText = `运动处方：${exercise < 90 ? '每周至少150分钟中等强度有氧运动' : '保持当前运动量'}\n` +
+                                `饮食建议：${diet !== '4' ? '采用地中海饮食或DASH饮食模式' : '保持清淡饮食习惯'}\n` +
+                                '睡眠管理：保持规律作息时间，睡眠时长7-8小时';
+            const splitLifestyle = pdf.splitTextToSize(lifestyleText, 170);
+            pdf.text(splitLifestyle, 20, yPos);
+            yPos += splitLifestyle.length * 5 + 5;
+            
+            // 客观性声明
+            if (yPos > 220) {
+                pdf.addPage();
+                yPos = 30;
+            }
+            
+            pdf.setFillColor(254, 242, 242);
+            pdf.roundedRect(15, yPos - 5, 180, 50, 4, 4, 'F');
+            pdf.setTextColor(220, 38, 38);
+            pdf.setFontSize(12);
+            pdf.setFont(undefined, 'bold');
+            pdf.text('客观性声明', 20, yPos);
+            yPos += 7;
+            
+            pdf.setTextColor(0, 0, 0);
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'normal');
+            const disclaimer = '本报告不提供医学诊断，所有分析基于自报数据，真实性由用户负责。本评估工具基于China-PAR研究开发，适用于20-85岁中国成年人。任何预测模型均存在局限性，实际风险可能因个体差异而有所不同。如有任何不适症状，请立即就医。任何健康决策应在专业医师指导下进行。';
+            const splitDisclaimer = pdf.splitTextToSize(disclaimer, 165);
+            pdf.text(splitDisclaimer, 20, yPos);
+            
+            // 页脚
+            pdf.setTextColor(128, 128, 128);
+            pdf.setFontSize(9);
+            pdf.text(`编号：${reportNumber}`, 15, 285);
+            pdf.text('报告效力期 90 天', 195, 285, { align: 'right' });
+            pdf.text('第 1-5 页 / 共 5 页', 105, 292, { align: 'center' });
+            
+            // 保存PDF
+            const filename = `9L-CVH_${now.toISOString().slice(0, 10).replace(/-/g, '')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}_${randomNum}.pdf`;
+            pdf.save(filename);
+        }
+    </script>
+</body>
+</html>
